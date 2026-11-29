@@ -1,0 +1,37 @@
+# Home Assistant Companion for Android — 简体中文构建
+
+本仓库是 [home-assistant/android](https://github.com/home-assistant/android) 的 fork，跟随上游 `main`，只做最小化的中文本地化定制，用于自用/家庭内部分发。
+
+## 与上游的差异
+
+- 提交了简体中文翻译（`common/src/main/res/values-zh-rCN/strings.xml`）与 `locales_config.xml`，构建时不再依赖 Lokalise 下载
+- 语言列表仅保留 `en` 与 `zh-CN`（系统语言的其它语言会回退到英文）
+- 使用仓库自有的签名密钥：密钥文件不入库，通过 GitHub Actions Secrets 注入
+- **不含**：第三方应用内更新器、Firebase / 统计上报、公众号推广物料、高德定位
+
+## 构建
+
+CI 工作流：`.github/workflows/cn-release.yml`
+
+- `workflow_dispatch`：构建 `:app:assembleFullRelease` 并上传 APK artifact
+- push 形如 `2026.11.29` 的 tag：构建并自动发布 GitHub Release（附签名 APK）
+
+本地构建：需要 JDK 25 与 Android SDK 37（`compileSdk = 37.2`）。
+`app/google-services.json` 可用上游的 `.github/mock-google-services.json` 占位；此时 FCM 推送不可用（国内网络本身也不可达，应用会退回持久连接模式）。
+
+```bash
+cp .github/mock-google-services.json app/google-services.json
+KEYSTORE_PATH=/path/to/your.keystore \
+KEYSTORE_PASSWORD=... KEYSTORE_ALIAS=... KEYSTORE_ALIAS_PASSWORD=... \
+VERSION_CODE=2026112901 \
+./gradlew :app:assembleFullRelease
+```
+
+## 安装与升级
+
+- 包名：`io.homeassistant.companion.android`
+- 与官方版/其它第三方构建的签名不同，**不能互相覆盖安装**；从旧版切换需要先卸载（会丢失本地配置，需重新登录）
+
+## 许可
+
+Apache License 2.0。上游代码版权归 Home Assistant 项目及其贡献者所有；本 fork 的改动同样以 Apache-2.0 发布。本项目与 Home Assistant 官方无隶属关系。
