@@ -6,10 +6,13 @@ import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.Intent
 import android.location.Location
+import android.location.LocationManager
 import android.os.Build
 import android.os.Looper
 import android.os.PowerManager
 import androidx.core.content.getSystemService
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingClient
@@ -195,6 +198,7 @@ class LocationSensorManager @Inject constructor(
 
         private var geofencingClient: GeofencingClient? = null
         private var fusedLocationProviderClient: FusedLocationProviderClient? = null
+        private var platformLocationUpdatesRegistered = false
 
         private var isBackgroundLocationSetup = false
         private var isZoneLocationSetup = false
@@ -675,6 +679,7 @@ class LocationSensorManager @Inject constructor(
         } else {
             Timber.d("Cannot remove background location requests. Location provider is not set.")
         }
+        removePlatformLocationUpdates()
     }
 
     private fun removeGeofenceUpdateRequests() {
@@ -697,19 +702,101 @@ class LocationSensorManager @Inject constructor(
         }
         Timber.d("Registering for location updates.")
 
-        fusedLocationProviderClient = try {
-            LocationServices.getFusedLocationProviderClient(applicationContext)
-        } catch (e: Exception) {
-            Timber.e(e, "Unable to get fused location provider client")
-            null
-        }
-
         val intent = getLocationUpdateIntent(false)
 
-        fusedLocationProviderClient?.requestLocationUpdates(
-            createLocationRequest(),
-            intent,
-        )
+        if (hasPlayServices()) {
+            fusedLocationProviderClient = try {
+                LocationServices.getFusedLocationProviderClient(applicationContext)
+            } catch (e: Exception) {
+                Timber.e(e, "Unable to get fused location provider client")
+                null
+            }
+
+            fusedLocationProviderClient?.requestLocationUpdates(
+                createLocationRequest(),
+                intent,
+            )
+        } else {
+            // CN fork: no Google Play services (e.g. Huawei/HarmonyOS) means no fused provider,
+            // so background location (and with it presence + geocoding) never updated.
+            requestPlatformLocationUpdates(intent)
+        }
+    }
+
+    /**
+     * CN fork: registers background location updates through the platform [LocationManager],
+     * which OEMs implement themselves, for devices without Google Play services.
+     * [PendingIntent] based registration is only available from Android 11.
+     */
+    private fun requestPlatformLocationUpdates(intent: PendingIntent) {
+        if (!SdkVersion.isAtLeast(Build.VERSION_CODES.R)) {
+            Timber.w("Platform location updates require Android 11+, skipping registration")
+            return
+        }
+        val locationManager = applicationContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (locationManager == null) {
+            Timber.w("Couldn't get LocationManager from context")
+            return
+        }
+        try {
+            locationManager.requestLocationUpdates(
+                platformLocationProvider(),
+                DEFAULT_LOCATION_INTERVAL,
+                0f,
+                intent,
+            )
+            platformLocationUpdatesRegistered = true
+            Timber.d("Registered platform location updates using ${platformLocationProvider()}")
+        } catch (e: Exception) {
+            Timber.e(e, "Unable to register platform location updates")
+        }
+    }
+
+    private fun removePlatformLocationUpdates() {
+        if (!platformLocationUpdatesRegistered) return
+        val locationManager = applicationContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        try {
+            locationManager?.removeLocationUpdates(getLocationUpdateIntent(false))
+        } catch (e: Exception) {
+            Timber.e(e, "Unable to remove platform location updates")
+        }
+        platformLocationUpdatesRegistered = false
+    }
+
+    private fun platformLocationProvider(): String {
+        return if (SdkVersion.isAtLeast(Build.VERSION_CODES.S)) {
+            LocationManager.FUSED_PROVIDER
+        } else {
+            LocationManager.GPS_PROVIDER
+        }
+    }
+
+    private fun hasPlayServices(): Boolean {
+        return try {
+            GoogleApiAvailability.getInstance()
+                .isGooglePlayServicesAvailable(applicationContext) == ConnectionResult.SUCCESS
+        } catch (e: Exception) {
+            Timber.e(e, "Unable to check Play services availability")
+            false
+        }
+    }
+
+    /**
+     * CN fork: platform [LocationManager] delivers its fix under [LocationManager.KEY_LOCATION_CHANGED]
+     * instead of the fused [LocationResult] extras.
+     */
+    private fun pullPlatformLocation(intent: Intent): Location? {
+        return try {
+            if (SdkVersion.isAtLeast(Build.VERSION_CODES.TIRAMISU)) {
+                intent.getParcelableExtra(LocationManager.KEY_LOCATION_CHANGED, Location::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(LocationManager.KEY_LOCATION_CHANGED)
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "Unable to read platform location from intent")
+            null
+        }
     }
 
     private suspend fun requestZoneUpdates() {
@@ -749,7 +836,8 @@ class LocationSensorManager @Inject constructor(
         serverIds.forEach {
             lastLocationReceived[it] = System.currentTimeMillis()
         }
-        LocationResult.extractResult(intent)?.lastLocation?.let { location ->
+        val location = LocationResult.extractResult(intent)?.lastLocation ?: pullPlatformLocation(intent)
+        location?.let { location ->
             val minAccuracy = getNumberSetting(backgroundLocation, SETTING_ACCURACY)
             val trigger =
                 if (intent.action == ACTION_PROCESS_HIGH_ACCURACY_LOCATION) {

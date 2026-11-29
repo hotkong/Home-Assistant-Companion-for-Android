@@ -8,6 +8,7 @@
 - 语言列表仅保留 `en` 与 `zh-CN`（系统语言的其它语言会回退到英文）
 - 使用仓库自有的签名密钥：密钥文件不入库，通过 GitHub Actions Secrets 注入
 - **关闭了 full 版“Google Play 服务不可用”启动提示**：该提示仅是提醒（对应标志位没有其它消费方），华为等无 GMS 设备可正常使用
+- **full 版在无 GMS 时回退系统定位**：一次性定位（`getLastLocation`）与后台位置更新（Android 11+ 的 `LocationManager` + `PendingIntent`）都会回退到平台实现，否则 `geocoded_location` 与设备跟踪一直是未知
 - **不含**：第三方应用内更新器、Firebase / 统计上报、公众号推广物料、高德定位
 
 ## 两种构建
