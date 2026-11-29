@@ -756,7 +756,7 @@ class LocationSensorManager @Inject constructor(
         if (!platformLocationUpdatesRegistered) return
         val locationManager = applicationContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         try {
-            locationManager?.removeLocationUpdates(getLocationUpdateIntent(false))
+            locationManager?.removeUpdates(getLocationUpdateIntent(false))
         } catch (e: Exception) {
             Timber.e(e, "Unable to remove platform location updates")
         }
