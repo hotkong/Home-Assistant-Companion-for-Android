@@ -1,13 +1,9 @@
 package io.homeassistant.companion.android
 
-import android.content.Context
-import com.google.android.gms.common.ConnectionResult
-import com.google.android.gms.common.GoogleApiAvailability
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.homeassistant.companion.android.common.util.MessagingToken
 import io.homeassistant.companion.android.common.util.MessagingTokenProvider
@@ -37,10 +33,11 @@ object FullApplicationModule {
 
     @Provides
     @Singleton
-    internal fun providesPlayServicesAvailability(@ApplicationContext context: Context): PlayServicesAvailability {
-        return PlayServicesAvailability {
-            GoogleApiAvailability.getInstance()
-                .isGooglePlayServicesAvailable(context) != ConnectionResult.SUCCESS
-        }
+    internal fun providesPlayServicesAvailability(): PlayServicesAvailability {
+        // CN fork: upstream shows a "Google Play services are unavailable, use the minimal
+        // version" notice when this flag is true. The flag has no other consumer, and GMS-less
+        // devices (e.g. Huawei phones running HarmonyOS) are the target audience of this build,
+        // so keep the full flavor quiet instead of nagging on every launch.
+        return PlayServicesAvailability { false }
     }
 }

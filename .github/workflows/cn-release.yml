@@ -102,21 +102,23 @@ jobs:
           KEYSTORE_ALIAS: ${{ secrets.CN_KEYSTORE_ALIAS }}
           KEYSTORE_ALIAS_PASSWORD: ${{ secrets.CN_KEYSTORE_ALIAS_PASSWORD }}
           VERSION_CODE: ${{ steps.ver.outputs.code }}
-        run: ./gradlew :app:assembleFullRelease --stacktrace --console=plain
+        run: ./gradlew :app:assembleFullRelease :app:assembleMinimalRelease --stacktrace --console=plain
 
       - name: Verify APK signature
         run: |
           set -euo pipefail
-          APK=app/build/outputs/apk/full/release/app-full-release.apk
-          ls -lh "$APK"
           APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)"
-          "$APKSIGNER" verify --print-certs "$APK"
+          for APK in app/build/outputs/apk/*/release/*.apk; do
+            echo "== $APK"
+            ls -lh "$APK"
+            "$APKSIGNER" verify --print-certs "$APK"
+          done
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ha-cn-${{ steps.ver.outputs.name }}
-          path: app/build/outputs/apk/full/release/app-full-release.apk
+          path: app/build/outputs/apk/*/release/*.apk
           if-no-files-found: error
 
       - name: Publish GitHub release
@@ -128,16 +130,22 @@ jobs:
           VERSION_CODE: ${{ steps.ver.outputs.code }}
         run: |
           set -euo pipefail
-          APK=app/build/outputs/apk/full/release/app-full-release.apk
+          FULL=app/build/outputs/apk/full/release/app-full-release.apk
+          MINIMAL=app/build/outputs/apk/minimal/release/app-minimal-release.apk
           notes="$(printf '%s\n' \
             "国内定制版（纯净版）：基于上游 home-assistant/android \`${GITHUB_SHA}\`。" \
             "" \
             "- 已包含简体中文翻译；语言列表仅 en / zh-CN" \
-            "- 使用自签名密钥构建；包名 \`io.homeassistant.companion.android\`" \
-            "- 不含第三方更新器 / Firebase / 推广内容" \
+            "- 使用自签名密钥构建，不含第三方更新器 / Firebase / 推广内容" \
+            "- 已关闭 full 版\"Google Play 服务不可用\"启动提示" \
+            "" \
+            "**app-full-release.apk** — 包名 \`io.homeassistant.companion.android\`，带 GMS/FCM 代码（无 GMS 时自动回退）" \
+            "**app-minimal-release.apk** — 包名 \`io.homeassistant.companion.android.minimal\`，无 GMS 依赖，适合华为/无 Google 服务设备，可与 full 版共存" \
             "" \
             "versionName: ${VERSION_NAME}  versionCode: ${VERSION_CODE}")"
-          gh release create "$TAG" "$APK#app-full-release.apk" \
+          gh release create "$TAG" \
+            "$FULL#app-full-release.apk" \
+            "$MINIMAL#app-minimal-release.apk" \
             --title "$TAG" \
             --notes "$notes" \
             --verify-tag

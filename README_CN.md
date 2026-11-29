@@ -7,7 +7,15 @@
 - 提交了简体中文翻译（`common/src/main/res/values-zh-rCN/strings.xml`）与 `locales_config.xml`，构建时不再依赖 Lokalise 下载
 - 语言列表仅保留 `en` 与 `zh-CN`（系统语言的其它语言会回退到英文）
 - 使用仓库自有的签名密钥：密钥文件不入库，通过 GitHub Actions Secrets 注入
+- **关闭了 full 版“Google Play 服务不可用”启动提示**：该提示仅是提醒（对应标志位没有其它消费方），华为等无 GMS 设备可正常使用
 - **不含**：第三方应用内更新器、Firebase / 统计上报、公众号推广物料、高德定位
+
+## 两种构建
+
+| APK | 包名 | 说明 |
+| --- | --- | --- |
+| `app-full-release.apk` | `io.homeassistant.companion.android` | 带 GMS/FCM 代码；无 GMS 时相关能力自动回退（推送走持久连接） |
+| `app-minimal-release.apk` | `io.homeassistant.companion.android.minimal` | 无 GMS 依赖（上游的 FOSS 版本），华为/无 Google 服务设备推荐；可与 full 版共存 |
 
 ## 构建
 
