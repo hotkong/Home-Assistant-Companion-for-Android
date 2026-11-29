@@ -14,8 +14,10 @@
 
 | APK | 包名 | 说明 |
 | --- | --- | --- |
-| `app-full-release.apk` | `io.homeassistant.companion.android` | 带 GMS/FCM 代码；无 GMS 时相关能力自动回退（推送走持久连接） |
-| `app-minimal-release.apk` | `io.homeassistant.companion.android.minimal` | 无 GMS 依赖（上游的 FOSS 版本），华为/无 Google 服务设备推荐；可与 full 版共存 |
+| `app-minimal-release.apk` | `io.homeassistant.companion.android.minimal` | **无 GMS 设备（华为/HarmonyOS）首选**：定位走系统 `LocationManager`，DEX 中无任何 Play Services 引用 |
+| `app-full-release.apk` | `io.homeassistant.companion.android` | 定位走 GMS `FusedLocationProviderClient`、推送走 FCM；无 GMS 时定位不可用、推送自动退回持久连接 |
+
+> full 版的“Google Play 服务不可用”启动提示已关闭。该标志位只被这条提示消费，关掉不影响其它逻辑；但 full 版在无 GMS 设备上的定位能力仍然缺失，建议这类设备直接用 minimal。
 
 ## 构建
 
