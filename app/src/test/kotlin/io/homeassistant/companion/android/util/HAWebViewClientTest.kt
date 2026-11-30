@@ -3,6 +3,7 @@ package io.homeassistant.companion.android.util
 import android.net.Uri
 import android.net.http.SslError
 import android.webkit.HttpAuthHandler
+import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -17,6 +18,7 @@ import androidx.annotation.StringRes
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import io.homeassistant.companion.android.common.R as commonR
+import io.homeassistant.companion.android.common.data.insecureTlsAllowed
 import io.homeassistant.companion.android.common.data.keychain.ClientCertProvider
 import io.homeassistant.companion.android.common.data.keychain.ClientCertificate
 import io.homeassistant.companion.android.common.data.keychain.KeyChainRepository
@@ -32,7 +34,9 @@ import kotlin.reflect.KClass
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -159,6 +163,19 @@ class HAWebViewClientTest {
 
         assertEquals(null, capturedError)
         assertEquals(listOf(subresourceUrl), subresourceSslErrorUrls)
+    }
+
+    @Test
+    fun `Given an untrusted certificate when insecure TLS is allowed then the page load proceeds`() {
+        assumeTrue(insecureTlsAllowed)
+        currentUrlFlow.value = "https://homeassistant.example.com:8123/"
+        val handler = mockk<SslErrorHandler>(relaxed = true)
+        val sslError = mockSslError(SslError.SSL_UNTRUSTED, url = "https://homeassistant.example.com:8123/")
+
+        webViewClient.onReceivedSslError(null, handler, sslError)
+
+        verify { handler.proceed() }
+        assertNull(capturedError)
     }
 
     private fun testSslError(primaryError: Int, @StringRes expectedMessageRes: Int) {

@@ -16,6 +16,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import io.homeassistant.companion.android.common.R as commonR
+import io.homeassistant.companion.android.common.data.insecureTlsAllowed
 import io.homeassistant.companion.android.common.data.keychain.ClientCertProvider
 import io.homeassistant.companion.android.common.data.keychain.KeyChainRepository
 import io.homeassistant.companion.android.frontend.error.FrontendConnectionError
@@ -276,6 +277,15 @@ class HAWebViewClient internal constructor(
     }
 
     override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: SslError?) {
+        if (insecureTlsAllowed && handler != null) {
+            // Fork-specific: the server certificate cannot be validated (typically self-signed), and
+            // this build opted into accepting it, so let the page load instead of failing the
+            // connection. See TLSHelper#insecureTlsAllowed for the OkHttp side of this switch.
+            Timber.w("Accepting untrusted certificate for ${sensitive(error?.url.orEmpty())}: $error")
+            handler.proceed()
+            return
+        }
+
         super.onReceivedSslError(view, handler, error)
 
         // Only fail the connection for the main URL being loaded. An SSL error on any other resource

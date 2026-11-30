@@ -11,6 +11,10 @@ val homeAssistantAndroidRateLimitUrl = providers.gradleProperty("homeAssistantAn
 val versionName = project.version.toString()
 val versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
 
+// Fork-specific: accept server certificates that cannot be validated (self-signed setups such as a
+// 1Panel generated certificate). Enabled by default in this fork, opt out with -PallowInsecureTls=false.
+val allowInsecureTls = providers.gradleProperty("allowInsecureTls").getOrElse("true").toBooleanStrict()
+
 android {
     namespace = "io.homeassistant.companion.android.common"
 
@@ -18,6 +22,7 @@ android {
         buildConfigField("String", "PUSH_URL", "\"$homeAssistantAndroidPushUrl\"")
         buildConfigField("String", "RATE_LIMIT_URL", "\"$homeAssistantAndroidRateLimitUrl\"")
         buildConfigField("String", "VERSION_NAME", "\"$versionName-$versionCode\"")
+        buildConfigField("boolean", "ALLOW_INSECURE_TLS", allowInsecureTls.toString())
     }
 
     sourceSets {

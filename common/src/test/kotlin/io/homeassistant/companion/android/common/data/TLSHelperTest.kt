@@ -11,8 +11,12 @@ import java.security.PrivateKey
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
 import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.assertNull
@@ -56,6 +60,22 @@ class TLSHelperTest {
 
         assertEquals(certificate.privateKey, keyManager.getPrivateKey(null))
         assertArrayEquals(certificate.chain, keyManager.getCertificateChain(null))
+    }
+
+    @Test
+    fun `Given an untrusted certificate when checked by the insecure trust manager then it is accepted`() {
+        assertDoesNotThrow { InsecureX509TrustManager.checkServerTrusted(arrayOf(USER_CA), "ECDHE_ECDSA") }
+        assertTrue(InsecureX509TrustManager.acceptedIssuers.isEmpty())
+    }
+
+    @Test
+    fun `Given insecure TLS allowed when configuring the client then hostnames are not validated`() = runTest {
+        assumeTrue(insecureTlsAllowed)
+        val builder = OkHttpClient.Builder()
+
+        tlsHelperOf().setupOkHttpClientSSLSocketFactory(builder)
+
+        assertTrue(builder.build().hostnameVerifier.verify("homeassistant.example.com", mockk(relaxed = true)))
     }
 
     @Test
