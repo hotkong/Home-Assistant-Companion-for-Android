@@ -26,7 +26,22 @@
 CI 工作流：`.github/workflows/cn-release.yml`
 
 - `workflow_dispatch`：构建 `:app:assembleFullRelease` 并上传 APK artifact
-- push 形如 `2026.11.29` 的 tag：构建并自动发布 GitHub Release（附签名 APK）
+- push tag（如 `2026.1201.1`）：构建并自动发布 GitHub Release（附签名 APK），版本号取 tag 名
+
+## 版本号
+
+`versionName` 由 git tag 推出（构建用 [Reckon](https://github.com/ajoberstar/reckon)），**tag 名就是 APK 里显示的版本**：
+
+| 格式 | 例子 | 含义 |
+|---|---|---|
+| `年.MMDD.当天第几次构建` | `2026.1201.1` | 2026-12-01 第 1 次构建 |
+| 同上 | `2026.1201.2` | 2026-12-01 第 2 次构建 |
+| 同上 | `2026.1205.1` | 2026-12-05 第 1 次构建 |
+
+> 第三位是**当天序号**，不是日期的一部分；跨天从 1 重新开始。
+> 早期 tag（`2026.11.29`…`2026.11.33`）是按「年月日」手写的，而 11 月没有 31/32/33 号，纯属沿用错误，已不再使用。
+
+`versionCode` 由 CI 按 `YYMMDDHH` 生成（如 `26120105`），只用于判断能否覆盖升级；同一小时内发两次会撞号，隔一小时再发即可。
 
 本地构建：需要 JDK 25 与 Android SDK 37（`compileSdk = 37.2`）。
 `app/google-services.json` 可用上游的 `.github/mock-google-services.json` 占位；此时 FCM 推送不可用（国内网络本身也不可达，应用会退回持久连接模式）。
@@ -35,7 +50,7 @@ CI 工作流：`.github/workflows/cn-release.yml`
 cp .github/mock-google-services.json app/google-services.json
 KEYSTORE_PATH=/path/to/your.keystore \
 KEYSTORE_PASSWORD=... KEYSTORE_ALIAS=... KEYSTORE_ALIAS_PASSWORD=... \
-VERSION_CODE=2026112901 \
+VERSION_CODE=26120105 \
 ./gradlew :app:assembleFullRelease
 ```
 
