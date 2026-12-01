@@ -9,7 +9,7 @@
 - 使用仓库自有的签名密钥：密钥文件不入库，通过 GitHub Actions Secrets 注入
 - **关闭了 full 版“Google Play 服务不可用”启动提示**：该提示仅是提醒（对应标志位没有其它消费方），华为等无 GMS 设备可正常使用
 - **full 版在无 GMS 时回退系统定位**：一次性定位（`getLastLocation`）与后台位置更新（Android 11+ 的 `LocationManager` + `PendingIntent`）都会回退到平台实现，否则 `geocoded_location` 与设备跟踪一直是未知
-- **支持 HTTPS 自签名证书**：构建默认不校验服务器证书链与主机名（OkHttp 的 `TLSHelper` + 前端 WebView 两处都已放行），用于阿里云/1Panel 等自建自签名证书的 HTTPS 实例；加 `-PallowInsecureTls=false` 可构建回严格校验的版本
+- **支持 HTTPS 自签名证书**：内置自建服务器的自签 CA 作为额外信任锚（`app/src/main/res/raw/ha_self_signed_ca.pem`），证书链与主机名照常校验，不用在手机上装证书；`-PallowInsecureTls=true` 是应急开关（默认关闭，完全跳过校验）
 - **不含**：第三方应用内更新器、Firebase / 统计上报、公众号推广物料、高德定位
 
 ## 两种构建
@@ -41,17 +41,29 @@ VERSION_CODE=2026112901 \
 
 ## 自签名证书（HTTPS）
 
-自签名支持在构建时由 Gradle 属性 `allowInsecureTls` 控制，本 fork **默认开启**：
+本 fork 用的是**「只额外信任自己那张 CA」**，不是关校验：
 
-- OkHttp（REST / WebSocket）：`common/.../data/TLSHelper.kt` 用 `InsecureX509TrustManager` 接受任意证书链，并关闭主机名校验（证书常签给域名，实际却用 IP 访问）
-- WebView（HA 前端页面）：`app/.../util/HAWebViewClient.kt` 在 `onReceivedSslError` 里直接 `proceed()`
+- `app/src/main/res/raw/ha_self_signed_ca.pem` 内置了自建服务器的自签 CA（1Panel-CA，`SHA-256 D1:2B:15:9B…5872 38`，有效期至 2036-11-04），由 `network_security_config.xml` 作为额外信任锚引入
+- 证书链**照常校验**，主机名也照常校验（证书 SAN 里带 `IP:47.100.183.138`，与访问地址一致）
+- 只信任这一张 CA：中间人必须拿到该 CA 的私钥才能伪造服务器，而不是随便一张自签证书就能过
+- OkHttp 与 WebView 共用这套信任锚（`network_security_config` 是应用级的）
+
+替换 / 轮换证书时：
+
+| 情况 | 需要做什么 |
+|---|---|
+| 同一张 1Panel-CA 重新签发服务器证书 | 只换服务器上的证书即可，**不用重打包** |
+| 1Panel 重新生成了 CA（AKI 变化） | 替换 `ha_self_signed_ca.pem` 里的内容并重打包 |
+| 换了域名 / IP | 证书 SAN 必须包含新地址，否则主机名校验会失败 |
+
+应急开关（默认关闭，正常不该用）：
 
 ```bash
-./gradlew :app:assembleFullRelease                      # 默认：不校验证书
-./gradlew :app:assembleFullRelease -PallowInsecureTls=false   # 恢复上游的严格校验
+./gradlew :app:assembleFullRelease                              # 默认：校验证书链 + 主机名（只额外信任内置 CA）
+./gradlew :app:assembleFullRelease -PallowInsecureTls=true      # 应急：完全跳过校验（信任任意证书、关闭主机名校验）
 ```
 
-> ⚠️ 关闭校验后，同网络内的中间人可以伪造服务器并截获长期访问令牌。仅在你自己信任的网络中使用；更稳妥的替代做法是把自签名 CA 导入手机的「用户证书」，应用已在 `network_security_config.xml` 里信任用户 CA（`<certificates src="user"/>`）。
+> ⚠️ `-PallowInsecureTls=true` 会让同网络内的中间人用任意证书冒充服务器并截获长期访问令牌，只用于救急排障。日常请保持默认。
 
 ## 安装与升级
 

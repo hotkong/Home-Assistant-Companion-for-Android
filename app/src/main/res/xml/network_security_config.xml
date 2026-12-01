@@ -8,6 +8,10 @@
             <certificates src="system"/>
             <!-- Additionally trust user added CAs -->
             <certificates src="user"/>
+            <!-- Fork-specific: the self-signed CA of the personal Home Assistant server.
+                 Certificate validation stays enabled; this only adds that CA as a trust anchor,
+                 so this is not the same as disabling verification (see README_CN.md). -->
+            <certificates src="@raw/ha_self_signed_ca"/>
         </trust-anchors>
     </base-config>
 </network-security-config>

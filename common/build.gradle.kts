@@ -11,9 +11,11 @@ val homeAssistantAndroidRateLimitUrl = providers.gradleProperty("homeAssistantAn
 val versionName = project.version.toString()
 val versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
 
-// Fork-specific: accept server certificates that cannot be validated (self-signed setups such as a
-// 1Panel generated certificate). Enabled by default in this fork, opt out with -PallowInsecureTls=false.
-val allowInsecureTls = providers.gradleProperty("allowInsecureTls").getOrElse("true").toBooleanStrict()
+// Fork-specific escape hatch: skip server certificate validation entirely. Off by default, because
+// the self-signed CA of the personal server ships as a trust anchor instead (see
+// app/src/main/res/xml/network_security_config.xml). Only enable it with -PallowInsecureTls=true
+// when the certificate cannot be validated at all.
+val allowInsecureTls = providers.gradleProperty("allowInsecureTls").getOrElse("false").toBooleanStrict()
 
 android {
     namespace = "io.homeassistant.companion.android.common"
