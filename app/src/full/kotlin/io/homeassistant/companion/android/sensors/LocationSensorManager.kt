@@ -200,6 +200,10 @@ class LocationSensorManager @Inject constructor(
         private var fusedLocationProviderClient: FusedLocationProviderClient? = null
         private var platformLocationUpdatesRegistered = false
 
+        /** Cached Play services availability; GMS-less devices would otherwise reconnect on every update. */
+        @Volatile
+        private var playServicesAvailability: Boolean? = null
+
         private var isBackgroundLocationSetup = false
         private var isZoneLocationSetup = false
 
@@ -772,13 +776,17 @@ class LocationSensorManager @Inject constructor(
     }
 
     private fun hasPlayServices(): Boolean {
-        return try {
+        playServicesAvailability?.let { return it }
+        val available = try {
             GoogleApiAvailability.getInstance()
                 .isGooglePlayServicesAvailable(applicationContext) == ConnectionResult.SUCCESS
-        } catch (e: Exception) {
-            Timber.e(e, "Unable to check Play services availability")
+        } catch (t: Throwable) {
+            // Also catch Throwable: some GMS-less devices fail with an Error instead of an Exception.
+            Timber.w(t, "Unable to check Play services availability, assuming unavailable")
             false
         }
+        playServicesAvailability = available
+        return available
     }
 
     /**

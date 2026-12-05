@@ -9,6 +9,8 @@ import android.os.CancellationSignal
 import androidx.annotation.RequiresPermission
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.location.LocationServices
 import io.homeassistant.companion.android.common.util.SdkVersion
 import io.homeassistant.companion.android.common.util.instant
@@ -30,13 +32,44 @@ private val platformProvider: String = if (SdkVersion.isAtLeast(Build.VERSION_CO
     LocationManager.GPS_PROVIDER
 }
 
+/**
+ * CN fork: Play services is checked once and cached. On GMS-less devices (Huawei/HarmonyOS)
+ * every fused call fails with `SERVICE_INVALID`, which spams a full stack trace on each sensor
+ * update and keeps reconnecting to a service that will never work; skip it entirely instead.
+ */
+private object PlayServicesAvailabilityCheck {
+    @Volatile
+    private var cachedAvailability: Boolean? = null
+
+    fun isUsable(context: Context): Boolean {
+        cachedAvailability?.let { return it }
+        val usable = try {
+            GoogleApiAvailability.getInstance()
+                .isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+        } catch (t: Throwable) {
+            Timber.w(t, "Couldn't determine Play services availability, assuming unavailable")
+            false
+        }
+        cachedAvailability = usable
+        if (!usable) {
+            Timber.i("Play services unavailable, using platform LocationManager only")
+        }
+        return usable
+    }
+}
+
 @OptIn(ExperimentalTime::class)
 @RequiresPermission(allOf = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION])
 suspend fun getLastLocation(context: Context): Location? {
-    val fusedLocation = try {
-        LocationServices.getFusedLocationProviderClient(context).lastLocation.await()
-    } catch (e: Exception) {
-        Timber.e(e, "Failed to get fused location provider client")
+    val fusedLocation = if (PlayServicesAvailabilityCheck.isUsable(context)) {
+        try {
+            LocationServices.getFusedLocationProviderClient(context).lastLocation.await()
+        } catch (t: Throwable) {
+            // Also catch Throwable: some GMS-less devices fail with an Error instead of an Exception.
+            Timber.w(t, "Failed to get fused location provider client")
+            null
+        }
+    } else {
         null
     }
 

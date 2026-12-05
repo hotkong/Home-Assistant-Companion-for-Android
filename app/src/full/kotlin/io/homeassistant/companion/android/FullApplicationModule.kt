@@ -23,8 +23,9 @@ object FullApplicationModule {
             return@MessagingTokenProvider MessagingToken(
                 try {
                     FirebaseMessaging.getInstance().token.await()
-                } catch (e: Exception) {
-                    Timber.e(e, "Issue getting token")
+                } catch (t: Throwable) {
+                    // Also catch Throwable: on GMS-less devices Firebase can fail with an Error.
+                    Timber.w(t, "Issue getting token")
                     ""
                 },
             )
