@@ -4,6 +4,16 @@ You are helping develop the Home Assistant Companion for Android, the official A
 
 Detailed developer documentation lives at https://contributors.home-assistant.io/companion/android/ (sources at https://github.com/home-assistant/contributors.home-assistant.io).
 
+## Release Safety (highest priority, fork-specific)
+
+This fork is public: source tags, GitHub Releases, generated source archives, and release notes are all visible to anyone. A release must never expose the maintainer's private data. These are blocking rules, not suggestions:
+
+- **Never commit or publish real user data.** That includes home or street addresses, residential compound names, coordinates, device names, account identifiers, server addresses, cookies, and tokens. This applies to code, comments, KDoc, README files, tests and fixtures, commit messages, tags, and release notes.
+- **Examples and fixtures must use public landmarks or fictional data.** When reproducing a real field layout (for example from a Home Assistant sensor), copy only the structure and replace every place name, compound, street, and number. Never paste the original observed string "just for the test".
+- **Scan the whole diff before tagging.** Review `git diff` for address-like strings, run `git grep` over the branch for the private terms you are checking for (never commit those terms), and read the release body back after publishing. If anything slipped through, stop and fix it before announcing the release.
+- **Release notes describe the format, not a place.** Say "reordered to detail, district, city, province, country" without a concrete address.
+- **If private data was published anyway:** delete the release and tag immediately, sanitize the files, rewrite the affected commits, force-push with lease, retag the clean commit, rebuild and republish, and tell the user that caches and notification emails may still exist.
+
 ## Essential Commands
 
 ```bash
