@@ -9,6 +9,7 @@
 - 使用仓库自有的签名密钥：密钥文件不入库，通过 GitHub Actions Secrets 注入
 - **关闭了 full 版“Google Play 服务不可用”启动提示**：该提示仅是提醒（对应标志位没有其它消费方），华为等无 GMS 设备可正常使用
 - **full 版在无 GMS 时回退系统定位**：一次性定位（`getLastLocation`）与后台位置更新（Android 11+ 的 `LocationManager` + `PendingIntent`）都会回退到平台实现，否则 `geocoded_location` 与设备跟踪一直是未知
+- **地理编码地址更易读**：`geocoded_location` 的状态由中文 ROM 的「省市区…」改为「小区域→大区域、逗号分隔」（如 `西湖街道灵隐寺, 西湖区, 杭州市, 浙江省, 中国`），与 Home Assistant 其它逆地理编码风格一致；仅对中文地址生效，其它语言原样输出
 - **支持 HTTPS 自签名证书**：内置自建服务器的自签 CA 作为额外信任锚（`app/src/main/res/raw/ha_self_signed_ca.pem`），证书链与主机名照常校验，不用在手机上装证书；`-PallowInsecureTls=true` 是应急开关（默认关闭，完全跳过校验）
 - **不含**：第三方应用内更新器、Firebase / 统计上报、公众号推广物料、高德定位
 

@@ -133,7 +133,9 @@ class GeocodeSensorManager @Inject constructor(
             return
         }
 
-        val prettyAddress = address?.getAddressLine(0)
+        val prettyAddress = address?.let {
+            formatGeocodedAddress(it.getAddressLine(0), it.toParts())
+        }
 
         HighAccuracyLocationService.updateNotificationAddress(
             applicationContext,
@@ -150,6 +152,16 @@ class GeocodeSensorManager @Inject constructor(
             if (!prettyAddress.isNullOrEmpty()) prettyAddress else STATE_UNKNOWN,
             geocodedLocation.statelessIcon,
             address?.toMap().orEmpty(),
+        )
+    }
+
+    private fun Address.toParts(): GeocodedAddressParts {
+        return GeocodedAddressParts(
+            country = countryName,
+            adminArea = adminArea,
+            subAdminArea = subAdminArea,
+            locality = locality,
+            subLocality = subLocality,
         )
     }
 
